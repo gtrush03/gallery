@@ -367,6 +367,65 @@
   }
   .modal-card input:focus{border-color:var(--gold);}
   .modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;}
+
+  /* ---------- crop editor ---------- */
+  #cropper{
+    position:fixed;inset:0;z-index:120;display:none;
+    background:rgba(6,6,7,.97);backdrop-filter:blur(8px);
+    flex-direction:column;
+  }
+  #cropper.on{display:flex;}
+  #crop-top{
+    flex:0 0 56px;display:flex;align-items:center;gap:9px;padding:0 16px;
+    border-bottom:1px solid var(--line);
+  }
+  #crop-top .crop-label{font-weight:600;}
+  #crop-ratios{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);}
+  #crop-ratios button{
+    appearance:none;border:0;background:transparent;color:var(--dim);
+    font:inherit;font-size:13px;font-weight:500;padding:7px 13px;cursor:pointer;
+  }
+  #crop-ratios button.on{background:var(--panel-strong);color:var(--text);}
+  #crop-stage{
+    flex:1;position:relative;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  #crop-frame{position:relative;line-height:0;user-select:none;}
+  #crop-frame img{
+    display:block;max-width:100%;max-height:100%;
+    border-radius:3px;-webkit-user-drag:none;
+  }
+  #crop-shade{
+    position:absolute;inset:0;pointer-events:none;
+    /* dimmed overlay with a transparent hole punched by box-shadow */
+  }
+  #crop-box{
+    position:absolute;cursor:move;
+    box-shadow:0 0 0 9999px rgba(6,6,7,.66);
+    outline:1px solid rgba(255,255,255,.9);
+  }
+  #crop-grid{position:absolute;inset:0;pointer-events:none;}
+  #crop-grid::before,#crop-grid::after{content:"";position:absolute;}
+  #crop-grid::before{left:33.333%;right:33.333%;top:0;bottom:0;
+    border-left:1px solid rgba(255,255,255,.34);border-right:1px solid rgba(255,255,255,.34);}
+  #crop-grid::after{top:33.333%;bottom:33.333%;left:0;right:0;
+    border-top:1px solid rgba(255,255,255,.34);border-bottom:1px solid rgba(255,255,255,.34);}
+  .crop-h{
+    position:absolute;width:16px;height:16px;z-index:3;
+  }
+  .crop-h::after{
+    content:"";position:absolute;inset:4px;
+    background:var(--gold);border-radius:50%;
+    box-shadow:0 1px 4px rgba(0,0,0,.7);
+  }
+  .crop-h[data-h="nw"]{left:-8px;top:-8px;cursor:nwse-resize;}
+  .crop-h[data-h="ne"]{right:-8px;top:-8px;cursor:nesw-resize;}
+  .crop-h[data-h="sw"]{left:-8px;bottom:-8px;cursor:nesw-resize;}
+  .crop-h[data-h="se"]{right:-8px;bottom:-8px;cursor:nwse-resize;}
+  .crop-h[data-h="n"]{left:50%;top:-8px;transform:translateX(-50%);cursor:ns-resize;}
+  .crop-h[data-h="s"]{left:50%;bottom:-8px;transform:translateX(-50%);cursor:ns-resize;}
+  .crop-h[data-h="w"]{left:-8px;top:50%;transform:translateY(-50%);cursor:ew-resize;}
+  .crop-h[data-h="e"]{right:-8px;top:50%;transform:translateY(-50%);cursor:ew-resize;}
 </style>
 </head>
 <body>
@@ -415,6 +474,7 @@
           <div id="cap-actions">
             <button class="btn primary" id="capCopy">Copy</button>
             <button class="btn" id="capRename">Rename</button>
+            <button class="btn" id="capCrop">Crop</button>
             <button class="btn" id="capExpand">Expand ⤢</button>
             <button class="btn danger" id="capDelete">Delete</button>
           </div>
@@ -443,6 +503,7 @@
     <div class="tb-spacer"></div>
     <select class="btn" id="lbMove" title="Move to folder"></select>
     <button class="btn" id="lbZoom">1:1</button>
+    <button class="btn" id="lbCrop">Crop</button>
     <button class="btn primary" id="lbCopy">Copy</button>
     <button class="btn danger" id="lbDelete">Delete</button>
   </div>
@@ -462,6 +523,40 @@
     <div class="modal-actions">
       <button class="btn" id="modalCancel">Cancel</button>
       <button class="btn primary" id="modalOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- CROP EDITOR -->
+<div id="cropper">
+  <div id="crop-top">
+    <button class="btn icon" id="cropCancel" title="Cancel (Esc)">✕</button>
+    <span class="crop-label">Crop</span>
+    <span id="crop-info" class="tb-count"></span>
+    <div class="tb-spacer"></div>
+    <div id="crop-ratios">
+      <button data-r="free" class="on">Free</button>
+      <button data-r="1">1:1</button>
+      <button data-r="1.3333">4:3</button>
+      <button data-r="1.5">3:2</button>
+      <button data-r="1.7778">16:9</button>
+    </div>
+    <button class="btn primary" id="cropApply">Apply</button>
+  </div>
+  <div id="crop-stage">
+    <div id="crop-frame">
+      <img id="crop-img" alt="" />
+      <div id="crop-box">
+        <div id="crop-grid"></div>
+        <div class="crop-h" data-h="nw"></div>
+        <div class="crop-h" data-h="n"></div>
+        <div class="crop-h" data-h="ne"></div>
+        <div class="crop-h" data-h="e"></div>
+        <div class="crop-h" data-h="se"></div>
+        <div class="crop-h" data-h="s"></div>
+        <div class="crop-h" data-h="sw"></div>
+        <div class="crop-h" data-h="w"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1270,6 +1365,196 @@ window.addEventListener("resize",()=>{
     const H=coverH();
     coverEls.forEach(c=>c.style.height=H+"px");
     layout();
+  }
+});
+
+/* ---------- crop editor ---------- */
+const cropEl = {
+  root:$("#cropper"), stage:$("#crop-stage"), frame:$("#crop-frame"),
+  img:$("#crop-img"), box:$("#crop-box"), info:$("#crop-info"),
+  ratios:$("#crop-ratios"),
+};
+const crop = {
+  open:false, imageId:null, url:null,
+  ratio:0,                 // 0 = free, else width/height
+  dispW:0, dispH:0,        // displayed image size (CSS px)
+  natW:0, natH:0,          // natural image size
+  box:{x:0,y:0,w:0,h:0},   // crop rect in displayed CSS px
+};
+
+function cropResolveTarget(){
+  // lightbox takes precedence when open, else coverflow focus
+  if(el.lightbox.classList.contains("on") && state.images[state.lbIndex])
+    return state.images[state.lbIndex];
+  return state.images[state.focused] || null;
+}
+
+async function openCropper(){
+  const im=cropResolveTarget();
+  if(!im) return;
+  const rec=await Images.get(im.id);
+  if(!rec) return;
+  crop.imageId=im.id;
+  if(crop.url) URL.revokeObjectURL(crop.url);
+  crop.url=URL.createObjectURL(rec.full);
+  crop.natW=rec.w||0; crop.natH=rec.h||0;
+  crop.ratio=0;
+  cropEl.ratios.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.r==="free"));
+  cropEl.img.onload=()=>{
+    crop.dispW=cropEl.img.clientWidth;
+    crop.dispH=cropEl.img.clientHeight;
+    if(!crop.natW||!crop.natH){ crop.natW=cropEl.img.naturalWidth; crop.natH=cropEl.img.naturalHeight; }
+    // start with a centered box at 80%
+    const w=crop.dispW*0.8, h=crop.dispH*0.8;
+    crop.box={x:(crop.dispW-w)/2,y:(crop.dispH-h)/2,w,h};
+    renderCropBox();
+  };
+  cropEl.img.src=crop.url;
+  crop.open=true;
+  cropEl.root.classList.add("on");
+}
+function closeCropper(){
+  crop.open=false;
+  cropEl.root.classList.remove("on");
+  if(crop.url){ URL.revokeObjectURL(crop.url); crop.url=null; }
+  crop.imageId=null;
+}
+
+function renderCropBox(){
+  const b=crop.box;
+  cropEl.box.style.left=b.x+"px";
+  cropEl.box.style.top=b.y+"px";
+  cropEl.box.style.width=b.w+"px";
+  cropEl.box.style.height=b.h+"px";
+  const sx=crop.natW/(crop.dispW||1), sy=crop.natH/(crop.dispH||1);
+  cropEl.info.textContent=`${Math.round(b.w*sx)}×${Math.round(b.h*sy)}`;
+}
+
+function cropApplyRatio(r){
+  crop.ratio=r;
+  if(r>0){
+    // refit current box to ratio, keeping center, inside bounds
+    const b=crop.box;
+    const cx=b.x+b.w/2, cy=b.y+b.h/2;
+    let w=b.w, h=w/r;
+    if(h>b.h){ h=b.h; w=h*r; }
+    w=Math.min(w,crop.dispW); h=w/r;
+    if(h>crop.dispH){ h=crop.dispH; w=h*r; }
+    let x=cx-w/2, y=cy-h/2;
+    x=clamp(x,0,crop.dispW-w); y=clamp(y,0,crop.dispH-h);
+    crop.box={x,y,w,h};
+  }
+  renderCropBox();
+}
+
+cropEl.ratios.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  cropEl.ratios.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+  cropApplyRatio(b.dataset.r==="free"?0:parseFloat(b.dataset.r));
+});
+
+/* drag to move / resize */
+let cropDrag=null;
+cropEl.box.addEventListener("pointerdown",e=>{
+  if(!crop.open) return;
+  e.preventDefault();
+  const handle=e.target.closest(".crop-h");
+  cropDrag={
+    mode: handle?("resize-"+handle.dataset.h):"move",
+    x:e.clientX, y:e.clientY,
+    start:{...crop.box},
+  };
+  cropEl.box.setPointerCapture(e.pointerId);
+});
+cropEl.box.addEventListener("pointermove",e=>{
+  if(!cropDrag) return;
+  const dx=e.clientX-cropDrag.x, dy=e.clientY-cropDrag.y;
+  const s=cropDrag.start, r=crop.ratio;
+  const W=crop.dispW, H=crop.dispH;
+  if(cropDrag.mode==="move"){
+    let x=clamp(s.x+dx,0,W-s.w), y=clamp(s.y+dy,0,H-s.h);
+    crop.box={x,y,w:s.w,h:s.h};
+  }else{
+    const h=cropDrag.mode.slice(7);   // nw,n,ne,e,se,s,sw,w
+    let L=s.x, T=s.y, R=s.x+s.w, B=s.y+s.h;
+    const MIN=24;
+    if(h.includes("w")) L=clamp(s.x+dx,0,R-MIN);
+    if(h.includes("e")) R=clamp(s.x+s.w+dx,L+MIN,W);
+    if(h.includes("n")) T=clamp(s.y+dy,0,B-MIN);
+    if(h.includes("s")) B=clamp(s.y+s.h+dy,T+MIN,H);
+    let nx=L, ny=T, nw=R-L, nh=B-T;
+    if(r>0){
+      // anchor the opposite corner/edge, derive size from the dominant axis
+      const horiz=h.includes("w")||h.includes("e");
+      if(horiz){ nh=nw/r; } else { nw=nh*r; }
+      // re-anchor
+      if(h.includes("w")) nx=R-nw; else nx=L;
+      if(h.includes("n")) ny=B-nh; else ny=T;
+      // edge-only handles centre the free axis
+      if(h==="n"||h==="s") nx=s.x+(s.w-nw)/2;
+      if(h==="e"||h==="w") ny=s.y+(s.h-nh)/2;
+      // clamp to bounds; if overflow, shrink
+      if(nx<0){ nw+=nx; nh=nw/r; if(h.includes("n"))ny=B-nh; nx=0; }
+      if(ny<0){ nh+=ny; nw=nh*r; if(h.includes("w"))nx=R-nw; ny=0; }
+      if(nx+nw>W){ nw=W-nx; nh=nw/r; if(h.includes("n"))ny=B-nh; }
+      if(ny+nh>H){ nh=H-ny; nw=nh*r; if(h.includes("w"))nx=R-nw; }
+      nx=clamp(nx,0,W-nw); ny=clamp(ny,0,H-nh);
+    }
+    crop.box={x:nx,y:ny,w:Math.max(MIN,nw),h:Math.max(MIN,nh)};
+  }
+  renderCropBox();
+});
+function cropEndDrag(){ cropDrag=null; }
+cropEl.box.addEventListener("pointerup",cropEndDrag);
+cropEl.box.addEventListener("pointercancel",cropEndDrag);
+
+async function applyCrop(){
+  if(!crop.open || !crop.imageId) return;
+  const rec=await Images.get(crop.imageId);
+  if(!rec){ closeCropper(); return; }
+  const sx=crop.natW/(crop.dispW||1), sy=crop.natH/(crop.dispH||1);
+  const cx=clamp(Math.round(crop.box.x*sx),0,crop.natW);
+  const cy=clamp(Math.round(crop.box.y*sy),0,crop.natH);
+  const cw=clamp(Math.round(crop.box.w*sx),1,crop.natW-cx);
+  const ch=clamp(Math.round(crop.box.h*sy),1,crop.natH-cy);
+  let cropped;
+  try{
+    const {img,url}=await loadImg(rec.full);
+    const c=document.createElement("canvas");
+    c.width=cw; c.height=ch;
+    c.getContext("2d").drawImage(img,cx,cy,cw,ch,0,0,cw,ch);
+    URL.revokeObjectURL(url);
+    cropped=await new Promise(r=>c.toBlob(r,"image/png"));
+  }catch(e){ toast("Crop failed"); return; }
+  if(!cropped){ toast("Crop failed"); return; }
+  const {w,h,thumb}=await processBlob(cropped);
+  rec.full=cropped; rec.thumb=thumb;
+  rec.w=w; rec.h=h; rec.type="image/png";
+  await Images.put(rec);
+  closeCropper();
+  if(el.lightbox.classList.contains("on")) closeLightbox();
+  await loadFolder(state.folderId,{keepView:true});
+  toast("Cropped",true);
+}
+
+$("#lbCrop").onclick=openCropper;
+$("#capCrop").onclick=openCropper;
+$("#cropCancel").onclick=closeCropper;
+$("#cropApply").onclick=applyCrop;
+cropEl.stage.addEventListener("pointerdown",e=>{ if(e.target===cropEl.stage) closeCropper(); });
+document.addEventListener("keydown",e=>{
+  if(crop.open && e.key==="Escape"){ e.stopPropagation(); closeCropper(); }
+},true);
+window.addEventListener("resize",()=>{
+  if(crop.open && cropEl.img.complete){
+    const ow=crop.dispW, oh=crop.dispH;
+    crop.dispW=cropEl.img.clientWidth;
+    crop.dispH=cropEl.img.clientHeight;
+    if(ow&&oh){
+      const fx=crop.dispW/ow, fy=crop.dispH/oh;
+      crop.box={x:crop.box.x*fx,y:crop.box.y*fy,w:crop.box.w*fx,h:crop.box.h*fy};
+    }
+    renderCropBox();
   }
 });
 
