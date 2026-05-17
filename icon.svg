@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#202027"/>
+      <stop offset="0.55" stop-color="#101013"/>
+      <stop offset="1" stop-color="#070708"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbecc6"/>
+      <stop offset="0.32" stop-color="#e8d09e"/>
+      <stop offset="0.62" stop-color="#c9a663"/>
+      <stop offset="1" stop-color="#9a7836"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33333c"/>
+      <stop offset="1" stop-color="#16161a"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#43434d"/>
+      <stop offset="1" stop-color="#1d1d22"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b1b21"/>
+      <stop offset="1" stop-color="#0e0e11"/>
+    </linearGradient>
+    <filter id="shadow" x="-60%" y="-60%" width="220%" height="220%">
+      <feDropShadow dx="0" dy="28" stdDeviation="32" flood-color="#000000" flood-opacity="0.66"/>
+    </filter>
+    <clipPath id="frameClip">
+      <rect x="-150" y="-210" width="300" height="420" rx="24"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
+  <rect x="3" y="3" width="1018" height="1018" rx="229" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="3"/>
+
+  <g transform="translate(512 524)">
+    <g transform="translate(-252 16) rotate(-25) scale(0.8)">
+      <rect x="-150" y="-210" width="300" height="420" rx="24" fill="url(#side)" stroke="#ffffff" stroke-opacity="0.10" stroke-width="3"/>
+    </g>
+    <g transform="translate(252 16) rotate(25) scale(0.8)">
+      <rect x="-150" y="-210" width="300" height="420" rx="24" fill="url(#side)" stroke="#ffffff" stroke-opacity="0.10" stroke-width="3"/>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="-150" y="-210" width="300" height="420" rx="24" fill="url(#card)"/>
+      <g clip-path="url(#frameClip)">
+        <rect x="-150" y="-210" width="300" height="420" fill="url(#sky)"/>
+        <circle cx="58" cy="-98" r="40" fill="url(#gold)"/>
+        <path d="M -150 92 L -44 -36 L 24 58 L 92 -22 L 150 68 L 150 210 L -150 210 Z" fill="url(#gold)"/>
+        <path d="M -150 148 L -70 54 L -2 130 L 78 42 L 150 136 L 150 210 L -150 210 Z" fill="#0c0c0e" fill-opacity="0.5"/>
+      </g>
+      <rect x="-150" y="-210" width="300" height="420" rx="24" fill="none" stroke="url(#gold)" stroke-width="9"/>
+    </g>
+  </g>
+</svg>
