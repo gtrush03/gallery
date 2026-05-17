@@ -286,6 +286,33 @@
   ::-webkit-scrollbar{width:10px;height:10px;}
   ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:6px;border:2px solid transparent;background-clip:padding-box;}
   ::-webkit-scrollbar-track{background:transparent;}
+
+  /* ---------- modal ---------- */
+  #modal{
+    position:fixed;inset:0;z-index:250;display:none;
+    align-items:center;justify-content:center;padding:24px;
+    background:rgba(6,6,7,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  #modal.on{display:flex;}
+  .modal-card{
+    width:100%;max-width:380px;
+    background:rgba(22,22,26,.98);border:1px solid var(--line);
+    border-radius:var(--radius);padding:22px 22px 18px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);
+    transform:scale(.96);transition:transform .14s ease;
+  }
+  #modal.on .modal-card{transform:scale(1);}
+  .modal-card h3{font-size:17px;font-weight:600;letter-spacing:.1px;}
+  .modal-card .modal-msg{color:var(--dim);font-size:13.5px;margin-top:7px;line-height:1.5;}
+  .modal-card input{
+    width:100%;margin-top:14px;
+    appearance:none;border:1px solid var(--line);
+    background:var(--panel);color:var(--text);
+    font:inherit;font-size:14px;padding:9px 11px;border-radius:10px;
+    outline:none;transition:border-color .14s;
+  }
+  .modal-card input:focus{border-color:var(--gold);}
+  .modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;}
 </style>
 </head>
 <body>
@@ -369,6 +396,19 @@
     <button class="lb-nav" id="lb-prev">‹</button>
     <img id="lb-img" alt="" />
     <button class="lb-nav" id="lb-next">›</button>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle"></h3>
+    <p class="modal-msg" id="modalMsg"></p>
+    <input id="modalInput" type="text" />
+    <div class="modal-actions">
+      <button class="btn" id="modalCancel">Cancel</button>
+      <button class="btn primary" id="modalOk">OK</button>
+    </div>
   </div>
 </div>
 
@@ -470,6 +510,58 @@ function toast(msg,check){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>el.toast.classList.remove("on"),1900);
 }
+
+/* ---------- in-app modal ---------- */
+const modal={
+  root:$("#modal"), card:$("#modal .modal-card"),
+  title:$("#modalTitle"), msg:$("#modalMsg"), input:$("#modalInput"),
+  ok:$("#modalOk"), cancel:$("#modalCancel"),
+};
+let modalResolve=null, modalIsText=false;
+
+function closeModal(result){
+  if(!modalResolve) return;
+  const r=modalResolve; modalResolve=null;
+  modal.root.classList.remove("on");
+  r(result);
+}
+function openModal({title,message,value,placeholder,okLabel,danger,isText}){
+  modalIsText=isText;
+  modal.title.textContent=title||"";
+  modal.msg.textContent=message||"";
+  modal.msg.style.display=message?"":"none";
+  modal.input.style.display=isText?"":"none";
+  modal.input.value=value||"";
+  modal.input.placeholder=placeholder||"";
+  modal.ok.textContent=okLabel||"OK";
+  modal.ok.classList.toggle("danger",!!danger);
+  modal.root.classList.add("on");
+  if(isText){
+    requestAnimationFrame(()=>{ modal.input.focus(); modal.input.select(); });
+  }else{
+    requestAnimationFrame(()=>modal.ok.focus());
+  }
+  return new Promise(res=>{ modalResolve=res; });
+}
+function askText(opts){
+  return openModal(Object.assign({isText:true},opts)).then(ok=>
+    ok ? modal.input.value.trim() : null
+  );
+}
+function askConfirm(opts){
+  return openModal(Object.assign({isText:false},opts)).then(ok=>!!ok);
+}
+modal.ok.onclick=()=>closeModal(true);
+modal.cancel.onclick=()=>closeModal(false);
+modal.root.addEventListener("mousedown",e=>{ if(e.target===modal.root) closeModal(false); });
+modal.input.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){ e.preventDefault(); closeModal(true); }
+});
+document.addEventListener("keydown",e=>{
+  if(!modalResolve) return;
+  if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeModal(false); }
+  else if(e.key==="Enter" && !modalIsText){ e.preventDefault(); e.stopPropagation(); closeModal(true); }
+},true);
 
 function loadImg(blob){
   return new Promise((res,rej)=>{
@@ -632,8 +724,8 @@ async function renderLibrary(){
 }
 
 async function createFolder(){
-  const name=(prompt("Folder name","Untitled")||"").trim();
-  if(!name) return;
+  const name=await askText({title:"New folder",message:"Name your folder.",value:"Untitled",placeholder:"Folder name",okLabel:"Create"});
+  if(name===null||!name) return;
   const f={id:uid(),name,createdAt:Date.now(),order:Date.now()};
   await Folders.put(f);
   state.folders.push(f);
@@ -779,9 +871,8 @@ function updateFocusUI(){
 async function renameImage(id){
   const rec=await Images.get(id);
   if(!rec) return;
-  const input=prompt("Image title",rec.name||"");
-  if(input===null) return;
-  const name=input.trim();
+  const name=await askText({title:"Image title",message:"Give this image a name.",value:rec.name||"",placeholder:"Untitled",okLabel:"Save"});
+  if(name===null) return;
   if(name===(rec.name||"")) return;
   rec.name=name;
   await Images.put(rec);
@@ -797,10 +888,8 @@ async function renameImage(id){
 async function renameFolderById(id){
   const folder=await Folders.get(id);
   if(!folder) return;
-  const input=prompt("Rename folder",folder.name);
-  if(input===null) return;
-  const name=input.trim();
-  if(!name||name===folder.name) return;
+  const name=await askText({title:"Rename folder",value:folder.name,placeholder:"Folder name",okLabel:"Save"});
+  if(name===null||!name||name===folder.name) return;
   folder.name=name;
   await Folders.put(folder);
   const f=state.folders.find(x=>x.id===id);
@@ -940,7 +1029,8 @@ $("#capDelete").onclick=()=>{ const im=state.images[state.focused]; if(im) delet
 el.capTitle.onclick=()=>{ const im=state.images[state.focused]; if(im) renameImage(im.id); };
 
 async function deleteImage(id){
-  if(!confirm("Delete this image? This can't be undone.")) return;
+  const ok=await askConfirm({title:"Delete image",message:"Delete this image? This can't be undone.",okLabel:"Delete",danger:true});
+  if(!ok) return;
   await Images.del(id);
   closeLightbox();
   await loadFolder(state.folderId,{keepView:true});
@@ -1037,7 +1127,8 @@ $("#deleteFolderBtn").onclick=async()=>{
   const folder=await Folders.get(state.folderId);
   if(!folder) return;
   const imgs=await Images.byFolder(folder.id);
-  if(!confirm(`Delete folder "${folder.name}" and its ${imgs.length} image(s)? This can't be undone.`)) return;
+  const ok=await askConfirm({title:"Delete folder",message:`Delete folder "${folder.name}" and its ${imgs.length} image(s)? This can't be undone.`,okLabel:"Delete",danger:true});
+  if(!ok) return;
   for(const im of imgs) await Images.del(im.id);
   await Folders.del(folder.id);
   state.folders=state.folders.filter(f=>f.id!==folder.id);
@@ -1055,8 +1146,12 @@ document.addEventListener("paste",async e=>{
       const f=it.getAsFile(); if(f) blobs.push(f);
     }
   }
-  for(const f of dt.files||[]){
-    if(f.type.startsWith("image/") && !blobs.includes(f)) blobs.push(f);
+  // only fall back to dt.files if dt.items produced no image blobs —
+  // otherwise the same pasted image gets collected twice
+  if(blobs.length===0){
+    for(const f of dt.files||[]){
+      if(f.type.startsWith("image/")) blobs.push(f);
+    }
   }
   if(blobs.length){
     e.preventDefault();
@@ -1079,7 +1174,9 @@ window.addEventListener("dragleave",e=>{ dragCount--; if(dragCount<=0){dragCount
 window.addEventListener("drop",async e=>{
   e.preventDefault(); dragCount=0; el.drop.classList.remove("on");
   const blobs=[];
-  for(const f of e.dataTransfer.files||[]) if(f.type.startsWith("image/")) blobs.push(f);
+  for(const f of e.dataTransfer.files||[]){
+    if(f.type.startsWith("image/") && !blobs.includes(f)) blobs.push(f);
+  }
   if(blobs.length){ handleIncoming(blobs,state.folderId); return; }
   const uri=e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain");
   if(uri){
