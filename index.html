@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>Gallery</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
 <style>
   :root{
     --bg:#0b0b0d;
@@ -460,6 +462,7 @@
       <button data-v="grid">Grid</button>
     </div>
     <button class="btn primary folderonly" id="addBtn">↑ Upload</button>
+    <button class="btn folderonly" id="downloadAllBtn">↓ Download all</button>
     <button class="btn folderonly" id="renameFolderBtn">Rename</button>
     <button class="btn danger folderonly" id="deleteFolderBtn">Delete</button>
   </header>
@@ -1272,6 +1275,68 @@ el.lbMove.onchange=async()=>{
 /* ---------- topbar buttons ---------- */
 $("#backBtn").onclick=showLibrary;
 $("#renameFolderBtn").onclick=()=>renameFolderById(state.folderId);
+
+/* ---------- download all as PNG zip ---------- */
+function sanitizeFilename(s){
+  return (s||"").replace(/[\\\/:*?"<>|\x00-\x1f]/g,"_").replace(/\s+/g," ").trim().slice(0,120);
+}
+function dateStamp(){
+  const d=new Date(), p=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+}
+async function downloadAllAsZip(){
+  const btn=$("#downloadAllBtn");
+  if(btn.disabled) return;
+  if(!state.folderId || !state.images.length){ toast("Nothing to download"); return; }
+  if(typeof JSZip==="undefined" || typeof saveAs==="undefined"){
+    toast("Download libraries failed to load"); return;
+  }
+  const folder=await Folders.get(state.folderId);
+  const folderName=sanitizeFilename(folder && folder.name) || "gallery";
+  const total=state.images.length;
+  const original=btn.textContent;
+  btn.disabled=true;
+  const zip=new JSZip();
+  const used=new Set();
+  let ok=0, failed=0;
+  for(let i=0;i<total;i++){
+    btn.textContent=`Exporting ${i+1}/${total}…`;
+    const im=state.images[i];
+    try{
+      const rec=await Images.get(im.id);
+      if(!rec || !rec.full) throw new Error("missing blob");
+      // toPng decodes via <img>+canvas; wrap so a single tainted/broken image doesn't abort the batch
+      const png=await toPng(rec.full);
+      if(!png) throw new Error("encode failed");
+      let base=sanitizeFilename(rec.name) || `image-${String(i+1).padStart(3,"0")}`;
+      let name=base+".png", n=2;
+      while(used.has(name)){ name=base+"-"+(n++)+".png"; }
+      used.add(name);
+      zip.file(name,png);
+      ok++;
+    }catch(e){
+      failed++;
+    }
+  }
+  if(!ok){
+    btn.textContent=original;
+    btn.disabled=false;
+    toast("Couldn't export any images");
+    return;
+  }
+  btn.textContent=`Zipping ${ok} file${ok>1?"s":""}…`;
+  try{
+    const blob=await zip.generateAsync({type:"blob",compression:"STORE"});
+    saveAs(blob,`${folderName}-${dateStamp()}.zip`);
+    btn.textContent=failed ? `Downloaded ${ok}/${total}` : "Downloaded ✓";
+    toast(failed ? `Downloaded ${ok}/${total}` : `Downloaded ${ok} image${ok>1?"s":""}`, !failed);
+  }catch(e){
+    btn.textContent="Zip failed";
+    toast("Zip failed");
+  }
+  setTimeout(()=>{ btn.textContent=original; btn.disabled=false; }, 2200);
+}
+$("#downloadAllBtn").onclick=downloadAllAsZip;
 
 /* ---------- upload via file picker ---------- */
 function pickFiles(dest){
